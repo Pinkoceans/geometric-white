@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>几何白 · 电子名片</title>
+  <meta name="description" content="一张偏向名片的个人展示页，附带每日感悟与时间轴。" />
+  <!-- Open Graph / 分享卡片 -->
+  <meta property="og:type" content="profile" />
+  <meta property="og:title" content="几何白 · 电子名片" id="og-title" />
+  <meta property="og:description" content="几何白 · A geometric white card" id="og-description" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='none' stroke='%23C5B5A0' stroke-width='3'/><circle cx='50' cy='50' r='8' fill='%23A5967C'/></svg>" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ============= 背景几何装饰（固定定位，不干扰内容）============= -->
+  <div class="bg-deco" aria-hidden="true">
+    <div class="bg-circle bg-circle--lg"></div>
+    <div class="bg-circle bg-circle--md"></div>
+    <div class="bg-circle bg-circle--sm"></div>
+    <div class="bg-line bg-line--h"></div>
+    <div class="bg-line bg-line--v"></div>
+    <div class="bg-dot bg-dot--1"></div>
+    <div class="bg-dot bg-dot--2"></div>
+    <div class="bg-dot bg-dot--3"></div>
+  </div>
+
+  <!-- ============= 主卡片（永远呈现公开视图）============= -->
+  <main class="card" id="card">
+    <!-- 几何抽象头像 / 上传的真实头像 -->
+    <div class="avatar" id="avatar">
+      <svg class="avatar-svg" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="48" fill="none" stroke="#C5B5A0" stroke-width="1" />
+        <circle cx="50" cy="50" r="30" fill="none" stroke="#D6CDBE" stroke-width="0.6" />
+        <circle id="avatar-dot" cx="50" cy="50" r="5" fill="#A5967C" />
+        <line x1="14" y1="50" x2="22" y2="50" stroke="#C5B5A0" stroke-width="0.6" />
+        <line x1="78" y1="50" x2="86" y2="50" stroke="#C5B5A0" stroke-width="0.6" />
+        <line x1="50" y1="14" x2="50" y2="22" stroke="#C5B5A0" stroke-width="0.6" />
+        <line x1="50" y1="78" x2="50" y2="86" stroke="#C5B5A0" stroke-width="0.6" />
+      </svg>
+      <img class="avatar-img" id="avatar-img" alt="" hidden />
+    </div>
+
+    <!-- 简介区 -->
+    <section class="profile">
+      <h1 class="name" id="field-name">你的名字</h1>
+      <div class="tagline" id="field-tagline">一个简短的头衔</div>
+      <p class="bio" id="field-bio">这里是一句话简介。点击右下角「编辑」开始定制你的名片。</p>
+    </section>
+
+    <!-- 正在做的事 -->
+    <section class="section doings">
+      <h2 class="section-title">正在做</h2>
+      <ul class="tags" id="doings-list"></ul>
+      <p class="empty-hint" id="doings-empty" hidden>点「编辑」添加你正在做的事。</p>
+    </section>
+
+    <!-- 每日感悟（公开视图仅显示最新一条 is_public 的） -->
+    <section class="section journal">
+      <h2 class="section-title">每日感悟</h2>
+      <div class="latest-journal" id="latest-journal">
+        <p class="empty-hint">这里将留下你的时间痕迹。</p>
+      </div>
+      <!-- 时间轴入口：24x24 虚线螺旋图标 -->
+      <button class="spiral-icon" id="open-spiral" type="button" aria-label="查看时间轴">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M 12 12 m 0 -1 a 1 1 0 1 0 0.001 0 z
+               M 12 12 m 0 -2.5 a 2.5 2.5 0 1 1 -0.001 0 z
+               M 12 12 m 0 -4.5 a 4.5 4.5 0 1 0 0.001 0 z
+               M 12 12 m 0 -7 a 7 7 0 1 1 -0.001 0 z
+               M 12 12 m 0 -10 a 10 10 0 1 0 0.001 0 z"
+            fill="none" stroke="#A5967C" stroke-width="0.8" stroke-dasharray="2 2" />
+        </svg>
+      </button>
+    </section>
+
+    <!-- 联系方式 -->
+    <section class="section contacts">
+      <h2 class="section-title">联系方式</h2>
+      <div class="contact-grid" id="contact-grid"></div>
+      <p class="empty-hint" id="contacts-empty" hidden>点「编辑」添加联系方式。</p>
+    </section>
+
+    <!-- 隐藏的编辑入口 1：长按头像 2 秒 -->
+    <!-- 可见入口 + 隐藏入口 2：footer 小字 + 底部细线连点三次 -->
+    <p class="footer">
+      <span>几何白</span>
+      <span class="footer-sep">·</span>
+      <button class="footer-link" id="open-editor" type="button">编辑</button>
+      <span class="footer-sep">·</span>
+      <button class="footer-link" id="export-trigger" type="button">导出</button>
+      <span class="footer-sep">·</span>
+      <span class="edit-trigger" id="edit-trigger" aria-label="底部细线">
+        <span class="trigger-line"></span>
+        <span class="trigger-dot"></span>
+      </span>
+    </p>
+  </main>
+
+  <!-- ============= 统一编辑弹窗 ============= -->
+  <div class="modal" id="edit-modal" hidden>
+    <div class="modal-mask"></div>
+    <div class="modal-content modal-content--wide" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+      <div class="modal-header">
+        <h3 id="edit-title">编辑名片</h3>
+        <button class="modal-close modal-close--inline" id="edit-close" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <div class="edit-tabs" role="tablist">
+        <button class="edit-tab active" data-tab="profile" role="tab">基础</button>
+        <button class="edit-tab" data-tab="doings" role="tab">正在做</button>
+        <button class="edit-tab" data-tab="journals" role="tab">感悟</button>
+        <button class="edit-tab" data-tab="contacts" role="tab">联系方式</button>
+        <button class="edit-tab" data-tab="data" role="tab">数据</button>
+      </div>
+
+      <div class="edit-panels">
+        <!-- ============ 基础 ============ -->
+        <div class="edit-panel active" data-panel="profile" role="tabpanel">
+          <div class="form-row form-row--avatar">
+            <label>头像</label>
+            <div class="avatar-uploader">
+              <div class="avatar-preview" id="avatar-preview"></div>
+              <div class="avatar-uploader-actions">
+                <label class="text-btn" for="avatar-file">上传照片</label>
+                <input type="file" id="avatar-file" accept="image/*" hidden />
+                <button class="text-btn" id="avatar-reset" type="button">使用几何头像</button>
+                <p class="form-hint">建议正方形，小于 1MB，自动压缩为 200px</p>
+              </div>
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="edit-name">姓名</label>
+            <input type="text" id="edit-name" maxlength="40" />
+          </div>
+          <div class="form-row">
+            <label for="edit-tagline">头衔</label>
+            <input type="text" id="edit-tagline" maxlength="60" />
+          </div>
+          <div class="form-row">
+            <label for="edit-bio">简介</label>
+            <textarea id="edit-bio" rows="3" maxlength="200"></textarea>
+          </div>
+        </div>
+
+        <!-- ============ 正在做 ============ -->
+        <div class="edit-panel" data-panel="doings" role="tabpanel">
+          <p class="form-hint" style="margin-bottom:14px">展示你正在进行的项目或兴趣。</p>
+          <ul class="edit-list" id="edit-doings"></ul>
+          <div class="form-row form-row--inline">
+            <input type="text" id="edit-new-doing" maxlength="40" placeholder="例如：阅读《设计中的设计》" />
+            <button class="primary-btn" id="edit-add-doing" type="button">添加</button>
+          </div>
+        </div>
+
+        <!-- ============ 感悟 ============ -->
+        <div class="edit-panel" data-panel="journals" role="tabpanel">
+          <div class="form-row form-row--inline" style="margin-bottom:14px">
+            <button class="primary-btn" id="edit-add-today" type="button">写下今天的感悟</button>
+            <span class="form-hint" style="margin-left:8px">每条感悟可独立设置心情、公开/私密</span>
+          </div>
+          <ul class="edit-list edit-list--journals" id="edit-journals"></ul>
+        </div>
+
+        <!-- ============ 联系方式 ============ -->
+        <div class="edit-panel" data-panel="contacts" role="tabpanel">
+          <p class="form-hint" style="margin-bottom:14px">点击图标眼睛可切换公开/私密。</p>
+          <ul class="edit-list" id="edit-contacts"></ul>
+          <div class="form-row form-row--inline">
+            <input type="text" id="edit-new-contact-label" maxlength="20" placeholder="类型（如 邮箱）" />
+            <input type="text" id="edit-new-contact-value" maxlength="80" placeholder="值" />
+            <button class="primary-btn" id="edit-add-contact" type="button">添加</button>
+          </div>
+        </div>
+
+        <!-- ============ 数据 ============ -->
+        <div class="edit-panel" data-panel="data" role="tabpanel">
+          <div class="form-row">
+            <label>导出</label>
+            <p class="form-hint">把当前名片渲染成图片（PNG / JPG）或下载 JSON 数据备份。适合发到微信、邮件、备份。</p>
+            <div class="data-export-row">
+              <button class="primary-btn" data-fmt="png" type="button">📷 PNG</button>
+              <button class="primary-btn" data-fmt="jpg" type="button">📷 JPG</button>
+              <button class="primary-btn" data-fmt="json" type="button">📋 JSON</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>导入</label>
+            <p class="form-hint">从之前导出的 JSON 文件恢复。<b>会覆盖当前所有数据</b>。</p>
+            <input type="file" id="edit-import-file" accept=".json,application/json" />
+          </div>
+          <div class="form-row form-row--danger">
+            <label>危险操作</label>
+            <button class="text-btn danger-btn" id="edit-clear" type="button">清空所有数据</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============= 螺旋时间轴弹窗 ============= -->
+  <div class="modal spiral-modal" id="spiral-modal" hidden>
+    <div class="modal-mask"></div>
+    <div class="spiral-container">
+      <canvas id="spiral-canvas"></canvas>
+      <div class="spiral-tooltip" id="spiral-tooltip" hidden></div>
+      <div class="spiral-hint" id="spiral-hint">滚轮缩放 · 拖拽平移 · 点击圆点查看</div>
+      <button class="modal-close" id="close-spiral" type="button" aria-label="关闭">×</button>
+    </div>
+  </div>
+
+  <!-- ============= 导出格式选择弹窗（footer 点「导出」触发）============= -->
+  <div class="export-menu" id="export-menu" hidden>
+    <button class="export-menu-item" data-fmt="png" type="button">
+      <span class="emi-icon">📷</span>
+      <span class="emi-text">PNG 图片</span>
+    </button>
+    <button class="export-menu-item" data-fmt="jpg" type="button">
+      <span class="emi-icon">📷</span>
+      <span class="emi-text">JPG 图片</span>
+    </button>
+    <button class="export-menu-item" data-fmt="json" type="button">
+      <span class="emi-icon">📋</span>
+      <span class="emi-text">JSON 备份</span>
+    </button>
+  </div>
+
+  <!-- ============= Toast 容器 ============= -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="app.js?v=20260614"></script>
+</body>
+</html>

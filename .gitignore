@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Node（如果将来加构建）
+node_modules/
+npm-debug.log*
+
+# 日志
+*.log
+
+# 临时文件
+*.tmp
+*.bak
