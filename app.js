@@ -26,6 +26,17 @@ const MOOD_EMOJI = {
 
 const STORAGE_KEY = 'geometric-white-data-v2';   // v2：去除云端字段
 const STORAGE_KEY_OLD = 'geometric-white-data-v1'; // 旧版本数据，自动迁移
+const STYLE_KEY = 'geometric-white-style';        // 选中的风格 key
+
+/* 风格元数据（顺序很重要：决定下拉显示顺序） */
+const THEMES = [
+  { id: 'geometric', name: '几何白',  dot: '#C5B5A0' },
+  { id: 'dark',      name: '暗夜极客', dot: '#00FF9C' },
+  { id: 'japanese',  name: '日系和纸', dot: '#B5483D' },
+  { id: 'editorial', name: '杂志卡片', dot: '#C8102E' },
+  { id: 'polaroid',  name: '拍立得',   dot: '#C4895A' },
+];
+let currentStyle = 'geometric';  // 当前主题 ID
 
 /* ============= 2. 默认数据 ============= */
 const DEFAULT_DATA = {
@@ -691,11 +702,25 @@ async function exportImage(format) {
     // 兜底：如果高度异常（≤ 宽度），强制按内容估计一个最小高度
     const safeH = Math.max(cardH, cardW * 1.3);
 
-    // 3. 创建 2x 画布
+    // ★ 关键：导出图片的高度裁到「footer 顶部分割线」之前，footer 是主人的
+    //   编辑入口（"几何白 · 编辑 · 导出 · 短线点"），导出给访客看的图不应包含。
+    //   必须先于 canvas 创建时算好——因为改 canvas.height 会清空画布。
+    const footerElEarly = card.querySelector('.footer');
+    let exportH;
+    if (footerElEarly) {
+      const fr = footerElEarly.getBoundingClientRect();
+      // footer 顶部往上留 8px 呼吸距离；最矮不少于卡片宽度的 0.6 倍防止极矮内容
+      exportH = Math.max(fr.top - cardRect.top - 8, cardW * 0.6);
+    } else {
+      exportH = safeH;
+    }
+    console.log(`[导出] 导出高度：${Math.round(exportH)}（原卡片 ${Math.round(cardH)}，裁掉 footer ≈ ${Math.round(cardH - exportH)}px）`);
+
+    // 3. 创建 2x 画布（高度用 exportH，从源头不画 footer）
     const dpr = 2;
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(cardW * dpr);
-    canvas.height = Math.round(safeH * dpr);
+    canvas.height = Math.round(exportH * dpr);
     const ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
 
@@ -719,15 +744,18 @@ async function exportImage(format) {
     // 读 color
     const colorOf = (el, prop = 'color') => window.getComputedStyle(el)[prop];
 
-    // 5. 画背景（卡片外区域，米白）
-    ctx.fillStyle = '#F9F6F0';
-    ctx.fillRect(0, 0, cardW, safeH);
+    // ★ 5. 读取当前主题色（用于硬编码背景/边框/分隔线）
+    const TC = getThemeColors();
+
+    // 5. 画背景（卡片外区域 = 主题 --bg）
+    ctx.fillStyle = TC.bg;
+    ctx.fillRect(0, 0, cardW, exportH);
 
     // 6. 画卡片本身（圆角 + 边框）
-    drawRoundedRect(ctx, 0, 0, cardW, safeH, 12);
-    ctx.fillStyle = '#FBF8F2';
+    drawRoundedRect(ctx, 0, 0, cardW, exportH, 12);
+    ctx.fillStyle = TC.bgSoft;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(180, 170, 150, 0.3)';
+    ctx.strokeStyle = TC.border;
     ctx.lineWidth = 1;
     ctx.stroke();
 
@@ -770,7 +798,7 @@ async function exportImage(format) {
     const drawSection = (sectionEl) => {
       const sp = rel(sectionEl);
       // 顶部分割线
-      ctx.strokeStyle = 'rgba(180, 170, 150, 0.3)';
+      ctx.strokeStyle = TC.border;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(sp.x, sp.y + 0.5);
@@ -806,9 +834,9 @@ async function exportImage(format) {
           const p = rel(t);
           const r = p.h / 2;
           drawRoundedRect(ctx, p.x, p.y, p.w, p.h, r);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.fillStyle = TC.bgTile;
           ctx.fill();
-          ctx.strokeStyle = 'rgba(180, 170, 150, 0.3)';
+          ctx.strokeStyle = TC.border;
           ctx.lineWidth = 1;
           ctx.stroke();
           ctx.font = fontOf(t);
@@ -826,9 +854,9 @@ async function exportImage(format) {
           const lp = rel(ljEl);
           // 背景框
           drawRoundedRect(ctx, lp.x, lp.y, lp.w, lp.h, 8);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+          ctx.fillStyle = TC.bgTile;
           ctx.fill();
-          ctx.strokeStyle = 'rgba(180, 170, 150, 0.3)';
+          ctx.strokeStyle = TC.border;
           ctx.lineWidth = 1;
           ctx.stroke();
           // meta
@@ -880,9 +908,9 @@ async function exportImage(format) {
         items.forEach(item => {
           const p = rel(item);
           drawRoundedRect(ctx, p.x, p.y, p.w, p.h, 8);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+          ctx.fillStyle = TC.bgTile;
           ctx.fill();
-          ctx.strokeStyle = 'rgba(180, 170, 150, 0.3)';
+          ctx.strokeStyle = TC.border;
           ctx.lineWidth = 1;
           ctx.stroke();
           // 图标：直接画 SVG path（使用 contactIconSVG 的 path data）
@@ -931,69 +959,8 @@ async function exportImage(format) {
 
     document.querySelectorAll('main.card .section').forEach(drawSection);
 
-    // 10. 页脚（"几何白 · 编辑 · 导出 · ..."）
-    const footerEl = card.querySelector('.footer');
-    if (footerEl) {
-      const fp = rel(footerEl);
-      // 顶部分割线
-      ctx.strokeStyle = 'rgba(180, 170, 150, 0.3)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(fp.x, fp.y + 0.5);
-      ctx.lineTo(fp.x + fp.w, fp.y + 0.5);
-      ctx.stroke();
-
-      // 收集要渲染的部分：跳过 .footer-sep（分隔符我们手画）和 .edit-trigger（无线/点，不画）
-      const parts = [];
-      for (const child of footerEl.children) {
-        if (child.classList.contains('footer-sep')) continue;
-        if (child.classList.contains('edit-trigger')) continue;
-        const txt = child.textContent.trim();
-        if (!txt) continue;
-        parts.push({ el: child, text: txt });
-      }
-      // 在末尾也画 trigger 线 + 点（保持和真实卡片一致）
-      const hasTrigger = !!footerEl.querySelector('.edit-trigger');
-      // 整体居中
-      const sepW = ctx.measureText(' · ').width;
-      const triggerW = 18; // 大约宽度
-      const widths = parts.map((pt, i) => ctx.measureText(pt.text).width + (i > 0 ? sepW : 0));
-      let total = widths.reduce((a, b) => a + b, 0);
-      if (hasTrigger && parts.length) total += sepW + triggerW;
-      let cur = fp.x + (fp.w - total) / 2;
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
-      parts.forEach((pt, i) => {
-        if (i > 0) {
-          ctx.fillStyle = 'rgba(180, 170, 150, 0.7)';
-          ctx.fillText(' · ', cur, fp.cy);
-          cur += sepW;
-        }
-        ctx.font = fontOf(pt.el);
-        ctx.fillStyle = colorOf(pt.el);
-        ctx.fillText(pt.text, cur, fp.cy);
-        cur += ctx.measureText(pt.text).width;
-      });
-      // 触发器：一条短横 + 一个点
-      if (hasTrigger && parts.length) {
-        ctx.fillStyle = 'rgba(180, 170, 150, 0.7)';
-        ctx.fillText(' · ', cur, fp.cy);
-        cur += sepW;
-        // 短横线
-        ctx.strokeStyle = 'rgba(180, 170, 150, 0.7)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(cur, fp.cy);
-        ctx.lineTo(cur + 10, fp.cy);
-        ctx.stroke();
-        cur += 12;
-        // 圆点
-        ctx.fillStyle = 'rgba(180, 170, 150, 0.85)';
-        ctx.beginPath();
-        ctx.arc(cur + 2, fp.cy, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    // 10. ★ 不再绘制 footer：导出图只保留访客应看到的公开内容
+    //     （footer 顶部分割线在 exportH 之外，画布从源头就不含它）
 
     // 11. 触发下载（toBlob + Blob URL，比 toDataURL 稳）
     const mime = format === 'png' ? 'image/png' : 'image/jpeg';
@@ -1004,7 +971,7 @@ async function exportImage(format) {
       canvas.toBlob((blob) => {
         if (!blob) { toast('图片生成失败（blob 为空）', 'error'); resolve(); return; }
         const sizeKB = Math.round(blob.size / 1024);
-        console.log(`[导出 v2] 卡片图片 ${sizeKB}KB，画布 ${canvas.width}×${canvas.height}（card 测量 ${Math.round(cardW)}×${Math.round(cardH)}，safeH=${Math.round(safeH)}）`);
+        console.log(`[导出 v2] 卡片图片 ${sizeKB}KB，画布 ${canvas.width}×${canvas.height}（card 测量 ${Math.round(cardW)}×${Math.round(cardH)}，exportH=${Math.round(exportH)}，不含 footer）`);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1731,9 +1698,123 @@ function bindEvents() {
 /* ============= 15. 启动 ============= */
 function bootstrap() {
   loadLocal();
+  loadStyle();
   bindEvents();
+  bindStyleSwitcher();
   Spiral.init();
   renderAll();
+  // 拍立得主题用：把卡片 data-date 设为今天（CSS ::after 通过 attr() 读它）
+  const card = document.getElementById('card');
+  if (card) card.setAttribute('data-date', todayStr().replace(/-/g, ' . '));
 }
 
 document.addEventListener('DOMContentLoaded', bootstrap);
+
+/* ============= 16. 风格切换器 ============= */
+function loadStyle() {
+  try {
+    const saved = localStorage.getItem(STYLE_KEY);
+    if (saved && THEMES.some(t => t.id === saved)) {
+      currentStyle = saved;
+    }
+  } catch (e) { /* 忽略 */ }
+  applyStyle(currentStyle, /*persist*/ false);
+}
+
+function saveStyle() {
+  try { localStorage.setItem(STYLE_KEY, currentStyle); } catch (e) { /* 忽略 */ }
+}
+
+/**
+ * 把主题应用到 <body> 的 class 上。
+ * CSS 变量会自动级联到所有子元素。
+ */
+function applyStyle(styleId, persist = true) {
+  const theme = THEMES.find(t => t.id === styleId) || THEMES[0];
+  currentStyle = theme.id;
+
+  // 移除所有 .theme-* class
+  document.body.classList.remove(...THEMES.map(t => 'theme-' + t.id));
+  // 应用新主题
+  document.body.classList.add('theme-' + theme.id);
+
+  // 更新切换器 UI
+  const dot = document.getElementById('ss-dot');
+  const name = document.getElementById('ss-name');
+  if (dot) dot.style.background = theme.dot;
+  if (name) name.textContent = theme.name;
+
+  // 更新下拉选中态
+  document.querySelectorAll('.ss-option').forEach(li => {
+    li.classList.toggle('active', li.dataset.style === theme.id);
+  });
+
+  if (persist) {
+    saveStyle();
+    toast(`已切换到「${theme.name}」`, 'success');
+  }
+}
+
+function bindStyleSwitcher() {
+  const trigger = document.getElementById('ss-trigger');
+  const menu = document.getElementById('ss-menu');
+  if (!trigger || !menu) return;
+
+  // 点击触发器：展开/收起
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = !menu.hidden;
+    menu.hidden = isOpen;
+    trigger.setAttribute('aria-expanded', String(!isOpen));
+  });
+
+  // 点击选项：切换 + 收起
+  menu.addEventListener('click', (e) => {
+    const li = e.target.closest('.ss-option');
+    if (!li) return;
+    const id = li.dataset.style;
+    if (id && id !== currentStyle) {
+      applyStyle(id);
+    }
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+  });
+
+  // 点击外部：收起
+  document.addEventListener('click', (e) => {
+    if (!menu.hidden && !e.target.closest('.style-switcher')) {
+      menu.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // Esc 键：收起
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) {
+      menu.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+  });
+}
+
+/**
+ * 读取当前主题色（用于 Canvas 导出图片）
+ * 从 body 的 computedStyle 反查 CSS 变量，输出具体色值字符串。
+ */
+function getThemeColors() {
+  const cs = getComputedStyle(document.body);
+  const get = (varName, fallback) => (cs.getPropertyValue(varName).trim() || fallback);
+  return {
+    bg:         get('--bg', '#F9F6F0'),
+    bgSoft:     get('--bg-soft', '#FBF8F2'),
+    text:       get('--text', '#3E3A35'),
+    textSoft:   get('--text-soft', '#5F5A53'),
+    textFaint:  get('--text-faint', '#8A857C'),
+    accent:     get('--accent', '#C5B5A0'),
+    accent2:    get('--accent-2', '#D6CDBE'),
+    accent3:    get('--accent-3', '#A5967C'),
+    border:     get('--border', 'rgba(180, 170, 150, 0.3)'),
+    bgTile:     get('--bg-tile', 'rgba(255, 255, 255, 0.5)'),
+    fontDisplay: get('--font-display', 'sans-serif'),
+  };
+}

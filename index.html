@@ -13,6 +13,42 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- ============= 风格切换器（固定在顶部）============= -->
+  <div class="style-switcher" id="style-switcher">
+    <button class="ss-trigger" id="ss-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+      <span class="ss-dot" id="ss-dot"></span>
+      <span class="ss-name" id="ss-name">几何白</span>
+      <span class="ss-caret">▾</span>
+    </button>
+    <ul class="ss-menu" id="ss-menu" role="listbox" hidden>
+      <li class="ss-option active" role="option" data-style="geometric">
+        <span class="ss-opt-swatch ss-swatch--geometric"></span>
+        <span class="ss-opt-name">几何白</span>
+        <span class="ss-opt-tag">默认</span>
+      </li>
+      <li class="ss-option" role="option" data-style="dark">
+        <span class="ss-opt-swatch ss-swatch--dark"></span>
+        <span class="ss-opt-name">暗夜极客</span>
+        <span class="ss-opt-tag">等宽</span>
+      </li>
+      <li class="ss-option" role="option" data-style="japanese">
+        <span class="ss-opt-swatch ss-swatch--japanese"></span>
+        <span class="ss-opt-name">日系和纸</span>
+        <span class="ss-opt-tag">衬线</span>
+      </li>
+      <li class="ss-option" role="option" data-style="editorial">
+        <span class="ss-opt-swatch ss-swatch--editorial"></span>
+        <span class="ss-opt-name">杂志卡片</span>
+        <span class="ss-opt-tag">硬边</span>
+      </li>
+      <li class="ss-option" role="option" data-style="polaroid">
+        <span class="ss-opt-swatch ss-swatch--polaroid"></span>
+        <span class="ss-opt-name">拍立得</span>
+        <span class="ss-opt-tag">手写</span>
+      </li>
+    </ul>
+  </div>
+
   <!-- ============= 背景几何装饰（固定定位，不干扰内容）============= -->
   <div class="bg-deco" aria-hidden="true">
     <div class="bg-circle bg-circle--lg"></div>
@@ -26,7 +62,7 @@
   </div>
 
   <!-- ============= 主卡片（永远呈现公开视图）============= -->
-  <main class="card" id="card">
+  <main class="card" id="card" data-date="">
     <!-- 几何抽象头像 / 上传的真实头像 -->
     <div class="avatar" id="avatar">
       <svg class="avatar-svg" viewBox="0 0 100 100" aria-hidden="true">
